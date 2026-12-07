@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bloom &amp; Sky — Kado Digital Interaktif</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sacramento&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pink-50: #FFF0F6;
+      --pink-100: #FFE1EE;
+      --pink-200: #FFD6E5;
+      --pink-400: #F48FB1;
+      --pink-600: #D85A88;
+      --blue-50: #EDF6FF;
+      --blue-100: #DCEEFF;
+      --blue-200: #CFE6FF;
+      --blue-400: #7EB6FF;
+      --blue-600: #4A82C4;
+      --ink: #383045;
+      --ink-muted: #6C627D;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--pink-50) 0%, #F9F3FF 48%, var(--blue-50) 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-serif-editorial { font-family: 'Cormorant Garamond', serif; }
+    .font-script { font-family: 'Sacramento', cursive; }
+
+    /* Ambient floating orbs & falling pastel petals */
+    .ambient-orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(70px);
+      z-index: -1;
+      opacity: 0.65;
+      pointer-events: none;
+      animation: floatSlow 14s ease-in-out infinite alternate;
+    }
+    @keyframes floatSlow {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(35px, -25px) scale(1.07); }
+    }
+
+    .falling-petal {
+      position: fixed;
+      top: -32px;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0.72;
+      animation: petalFall linear forwards;
+    }
+    @keyframes petalFall {
+      0% { transform: translateY(-20px) rotate(0deg) translateX(0); opacity: 0.85; }
+      50% { transform: translateY(50vh) rotate(180deg) translateX(22px); }
+      100% { transform: translateY(106vh) rotate(360deg) translateX(-18px); opacity: 0; }
+    }
+
+    /* Glass panels */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.76);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 18px 42px rgba(132, 118, 168, 0.12);
+    }
+
+    /* Smooth accordion stage cards */
+    .stage-pill {
+      flex: 0 0 66px;
+      border-radius: 28px;
+      transition: all 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+      overflow: hidden;
+      position: relative;
+    }
+    .stage-pill.active {
+      flex: 1 1 460px;
+      max-width: 500px;
+      cursor: default;
+      background: linear-gradient(160deg, rgba(255,255,255,0.95), rgba(237,246,255,0.9));
+    }
+    .vertical-text {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      letter-spacing: 0.15em;
+    }
+    @media (max-width: 820px) {
+      .stage-pill { flex: 0 0 56px; width: 100%; }
+      .stage-pill.active { flex: 1 1 auto; max-width: 100%; }
+      .vertical-text { writing-mode: horizontal-tb; transform: none; }
+    }
+
+    /* Hold-to-Bloom pulse */
+    .hold-bloom-btn {
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .hold-bloom-btn.holding {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 20px rgba(244, 143, 177, 0.24), 0 0 0 38px rgba(126, 182, 255, 0.16);
+    }
+
+    /* Bouquet Studio Canvas */
+    .bouquet-stage {
+      background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, #FFF4F9 52%, #E8F4FF 100%);
+      border: 2px dashed #A5CCFF;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+    .draggable-node {
+      position: absolute;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      transition: filter 0.2s, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: center center;
+    }
+    .draggable-node:active { cursor: grabbing; }
+    .draggable-node.selected {
+      outline: 2px dashed var(--pink-600);
+      outline-offset: 6px;
+      border-radius: 14px;
+      z-index: 30 !important;
+    }
+    .pop-in {
+      animation: popBloom 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes popBloom {
+      0% { opacity: 0; transform: scale(0.3) rotate(-18deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    /* 3D Flipbook Scrapbook Animation inside Preview */
+    .book-stage { perspective: 1200px; }
+    .book-page {
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(244, 143, 177, 0.45); border-radius: 999px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-pink-200 selection:text-pink-900">
+
+  <!-- Ambient Background Blobs -->
+  <div class="ambient-orb w-96 h-96 bg-[#FFD6E5] -top-20 -left-20"></div>
+  <div class="ambient-orb w-[28rem] h-[28rem] bg-[#CFE6FF] bottom-0 -right-24" style="animation-delay:-5s;"></div>
+  <div class="ambient-orb w-72 h-72 bg-[#E6DCFF] top-1/2 left-1/2" style="animation-delay:-9s;"></div>
+
+  <!-- Sticky Glass Navbar -->
+  <header class="sticky top-3 z-50 px-4">
+    <nav class="max-w-6xl mx-auto glass-card rounded-full px-5 py-2.5 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-2 text-lg font-bold text-[#D85A88]">
+        <span class="text-xl">🌸</span>
+        <span>Bloom<span class="font-script text-3xl text-[#4A82C4] ml-0.5">&amp;Sky</span></span>
+      </a>
+
+      <div class="hidden md:flex items-center gap-6 text-sm font-semibold text-[#6C627D]">
+        <a href="#pengalaman" class="hover:text-[#D85A88] transition">Pengalaman Buka</a>
+        <a href="#gacha" class="hover:text-[#4A82C4] transition">Gacha Benih</a>
+        <a href="#studio" class="hover:text-[#D85A88] transition">Studio Buket</a>
+        <a href="#katalog" class="hover:text-[#4A82C4] transition">Katalog Template</a>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="downloadStandaloneHTML()" title="Unduh file web HTML"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-white border border-blue-200 text-[#4A82C4] hover:bg-blue-50 transition cursor-pointer">
+          ⬇ Unduh HTML
+        </button>
+        <button onclick="openFullGiftPlayer()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-[#F48FB1] to-[#7EB6FF] shadow-md hover:shadow-lg hover:-translate-y-0.5 transition cursor-pointer">
+          Mainkan Kado ✨
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- HERO SECTION -->
+  <section class="max-w-5xl mx-auto px-5 pt-14 pb-12 text-center">
+    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 border border-pink-200 text-xs font-bold tracking-wider uppercase text-[#4A82C4] mb-5 shadow-sm">
+      ☁️ Soft Pink &amp; Pastel Blue Interactive Gift
+    </div>
+
+    <h1 class="font-serif-editorial text-5xl sm:text-6xl md:text-7xl font-bold leading-[1.06] text-[#383045] mb-5">
+      Kado digital yang
+      <span class="italic bg-gradient-to-r from-[#D85A88] via-[#A974C9] to-[#4A82C4] bg-clip-text text-transparent">mekar pelan</span><br>
+      saat dibuka oleh dia.
+    </h1>
+
+    <p class="max-w-2xl mx-auto text-[#6C627D] text-base sm:text-lg leading-relaxed mb-8">
+      Rangkai buket bunga rimbun tangkai demi tangkai, tempel foto Polaroid scrapbook, pilih template momen spesial, dan kunci dengan teka-teki rahasia—gratis buat seru-seruan!
+    </p>
+
+    <div class="flex flex-wrap items-center justify-center gap-3.5 mb-9">
+      <a href="#studio"
+        class="px-7 py-3.5 rounded-full font-semibold text-white bg-gradient-to-r from-[#F48FB1] to-[#7EB6FF] shadow-lg shadow-pink-200/60 hover:-translate-y-0.5 transition">
+        Rangkai Buket Sekarang →
+      </a>
+      <a href="#katalog"
+        class="px-6 py-3.5 rounded-full font-semibold bg-white/90 text-[#383045] border border-pink-200 hover:bg-pink-50 transition">
+        Jelajahi Katalog Template 💌
+      </a>
+    </div>
+
+    <div class="flex flex-wrap justify-center gap-2.5 text-xs font-medium text-[#6C627D]">
+      <span class="glass-card px-3.5 py-1.5 rounded-full">🔐 3 Mode Kunci Rahasia</span>
+      <span class="glass-card px-3.5 py-1.5 rounded-full">🌱 Gacha Benih Misteri</span>
+      <span class="glass-card px-3.5 py-1.5 rounded-full">💐 5 Wadah &amp; Bunga Ilustrasi</span>
+      <span class="glass-card px-3.5 py-1.5 rounded-full">📖 Split-Screen Template</span>
+      <span class="glass-card px-3.5 py-1.5 rounded-full">🔗 Shareable Link Instan</span>
+    </div>
+  </section>
+
+  <!-- SECTION 1: PENGALAMAN PENERIMA (4 INTERACTIVE ACCORDION STAGES) -->
+  <section id="pengalaman" class="max-w-5xl mx-auto px-5 py-14 text-center">
+    <span class="inline-block px-4 py-1 rounded-full bg-white/80 border border-blue-200 text-[11px] font-bold tracking-widest uppercase text-[#4A82C4] mb-3">
+      ✨ Pengalaman Penerima
+    </span>
+    <h2 class="font-serif-editorial text-4xl sm:text-5xl font-bold mb-3">
+      Dibuka pelan-pelan, <em class="text-[#D85A88]">bukan cuma dibaca.</em>
+    </h2>
+    <p class="max-w-xl mx-auto text-sm sm:text-base text-[#6C627D] mb-8">
+      Klik tiap kartu di bawah untuk nyobain langsung sensasi membuka kunci, animasi kelopak mekar, scrapbook geser, hingga buket penutup.
+    </p>
+
+    <div class="flex flex-col md:flex-row gap-3.5 justify-center items-stretch min-h-[390px]" id="accordionStages">
+      <!-- STAGE 1: SECRET UNLOCK -->
+      <div class="stage-pill active glass-card flex items-center justify-center" onclick="setStage(0)">
+        <span class="vertical-text font-bold text-xs text-[#4A82C4] py-4">01 · KUNCI RAHASIA</span>
+        <div class="stage-body w-full h-full p-6 flex flex-col justify-between text-left" onclick="event.stopPropagation()">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold tracking-wider uppercase text-[#D85A88]">Scene 01 · Pilih Cara Buka</span>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-pink-100 text-[#D85A88] font-semibold">Interaktif</span>
+            </div>
+            <h3 class="font-serif-editorial text-2xl font-bold mb-3">Kunci kecil sebelum masuk</h3>
+
+            <div class="flex flex-wrap gap-1.5 mb-4">
+              <button onclick="switchLockTab('pin', this)" class="lock-mode-btn active px-3 py-1 rounded-full text-xs font-semibold bg-[#7EB6FF] text-white transition cursor-pointer">🔢 PIN (1234)</button>
+              <button onclick="switchLockTab('hold', this)" class="lock-mode-btn px-3 py-1 rounded-full text-xs font-semibold bg-white border border-blue-200 text-[#6C627D] transition cursor-pointer">🌷 Hold-to-Bloom</button>
+              <button onclick="switchLockTab('scratch', this)" class="lock-mode-btn px-3 py-1 rounded-full text-xs font-semibold bg-white border border-blue-200 text-[#6C627D] transition cursor-pointer">🪙 Kartu Gosok</button>
+            </div>
+          </div>
+
+          <!-- PIN Mode -->
+          <div id="mode-pin" class="text-center">
+            <p class="text-xs text-[#6C627D] mb-2">Masukkan kode rahasia <b class="text-[#D85A88]">1234</b>:</p>
+            <div class="flex justify-center gap-2.5 mb-3" id="stagePinDots">
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-[#F48FB1] transition"></span>
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-[#F48FB1] transition"></span>
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-[#F48FB1] transition"></span>
+              <span class="w-3.5 h-3.5 rounded-full border-2 border-[#F48FB1] transition"></span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 max-w-[210px] mx-auto">
+              <button onclick="enterStagePin('1')" class="py-2 rounded-xl bg-white border border-pink-100 font-bold hover:bg-pink-50 cursor-pointer">1</button>
+              <button onclick="enterStagePin('2')" class="py-2 rounded-xl bg-white border border-pink-100 font-bold hover:bg-pink-50 cursor-pointer">2</button>
+              <button onclick="enterStagePin('3')" class="py-2 rounded-xl bg-white border border-pink-100 font-bold hover:bg-pink-50 cursor-pointer">3</button>
+              <button onclick="enterStagePin('4')" class="py-2 rounded-xl bg-white border border-pink-100 font-bold hover:bg-pink-50 cursor-pointer">4</button>
+              <button onclick="enterStagePin('5')" class="py-2 rounded-xl bg-white border border-pink-100 font-bold hover:bg-pink-50 cursor-pointer">5</button>
+              <button onclick="enterStagePin('6')" class="py-2 rounded-xl bg-white border border-pink-100 font-bold hover:bg-pink-50 cursor-pointer">6</button>
+              <button onclick="resetStagePin()" class="py-2 rounded-xl bg-pink-50 border border-pink-100 text-xs font-bold text-[#D85A88] cursor-pointer">⌫</button>
+              <button onclick="enterStagePin('0')" class="py-2 rounded-xl bg-white border border-pink-100 font-bold hover:bg-pink-50 cursor-pointer">0</button>
+              <button onclick="enterStagePin('9')" class="py-2 rounded-xl bg-white border border-pink-100 font-bold hover:bg-pink-50 cursor-pointer">9</button>
+            </div>
+          </div>
+
+          <!-- Hold-to-Bloom Mode -->
+          <div id="mode-hold" class="hidden text-center py-2">
+            <p class="text-xs text-[#6C627D] mb-3">Tahan kuncup di bawah selama 1,5 detik sampai mekar!</p>
+            <div class="relative w-24 h-24 mx-auto flex items-center justify-center">
+              <div id="holdBloomTarget"
+                onmousedown="beginHoldBloom()" onmouseup="cancelHoldBloom()" onmouseleave="cancelHoldBloom()"
+                ontouchstart="event.preventDefault(); beginHoldBloom()" ontouchend="cancelHoldBloom()" ontouchcancel="cancelHoldBloom()"
+                class="hold-bloom-btn w-24 h-24 rounded-full bg-gradient-to-tr from-[#FFD6E5] to-[#CFE6FF] flex items-center justify-center text-4xl cursor-pointer shadow-md">
+                🌷
+              </div>
+            </div>
+            <p id="holdBloomLabel" class="text-xs font-semibold text-[#4A82C4] mt-3">Tahan terus jangan dilepas...</p>
+            <button type="button" onclick="resetHoldBloom()" class="mt-1.5 text-[11px] font-semibold text-[#D85A88] underline cursor-pointer">
+              Ulangi kuncup
+            </button>
+          </div>
+        </div>
+
+        <!-- Transform Controls for Selected Flower/Polaroid -->
+        <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+          <button onclick="adjustSelectedItem('scale', 0.14)" class="px-3.5 py-1.5 rounded-full bg-white border border-blue-200 text-xs font-semibold hover:bg-blue-50 cursor-pointer">➕ Perbesar</button>
+          <button onclick="adjustSelectedItem('scale', -0.14)" class="px-3.5 py-1.5 rounded-full bg-white border border-blue-200 text-xs font-semibold hover:bg-blue-50 cursor-pointer">➖ Perkecil</button>
+          <button onclick="adjustSelectedItem('rotate', -14)" class="px-3.5 py-1.5 rounded-full bg-white border border-pink-200 text-xs font-semibold hover:bg-pink-50 cursor-pointer">↺ Putar Kiri</button>
+          <button onclick="adjustSelectedItem('rotate', 14)" class="px-3.5 py-1.5 rounded-full bg-white border border-pink-200 text-xs font-semibold hover:bg-pink-50 cursor-pointer">↻ Putar Kanan</button>
+          <button onclick="adjustSelectedItem('z', 1)" class="px-3.5 py-1.5 rounded-full bg-white border border-purple-200 text-xs font-semibold hover:bg-purple-50 cursor-pointer">⬆️ Ke Depan</button>
+          <button onclick="removeSelectedItem()" class="px-3.5 py-1.5 rounded-full bg-pink-50 border border-pink-200 text-xs font-semibold text-[#D85A88] hover:bg-pink-100 cursor-pointer">🗑️ Hapus</button>
+        </div>
+
+        <!-- CTA Button matching reference screenshot -->
+        <div class="mt-5 text-center">
+          <a href="#katalog"
+            class="inline-flex items-center justify-center gap-2.5 w-full sm:w-auto px-7 py-3.5 rounded-full bg-white/90 hover:bg-white border-2 border-[#CFE6FF] text-sm font-semibold text-[#383045] shadow-md hover:shadow-lg transition">
+            <span>Buka editor untuk ratusan bunga, 5 wadah, dan semua pita</span>
+            <span class="text-[#4A82C4] font-bold">→</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- RIGHT: Studio Controls (5 Wraps, Illustrated Flowers, Polaroid, Share) -->
+      <div class="lg:col-span-5 glass-card rounded-[30px] p-6 space-y-5">
+        <!-- 1. Select 5 Wrapping Styles -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#4A82C4] mb-2">
+            1. Pilih Wadah &amp; Pita (5 Gaya)
+          </label>
+          <div class="grid grid-cols-5 gap-2" id="wrapSelectorGrid"></div>
+        </div>
+
+        <!-- 2. Illustrated Stems & Flower Heads -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-[#D85A88]">
+              2. Ketuk Tangkai &amp; Bunga
+            </label>
+          <!-- Lush Layered Bouquet Wrapper SVG (Dynamic 5 Containers) -->
+          <div id="wrapperSvgContainer" class="absolute bottom-3 left-1/2 -translate-x-1/2 w-[275px] pointer-events-none z-10">
+            <!-- Rendered by JS based on selected container style -->
+          </div>
+      <!-- RIGHT: Studio Controls (5 Containers, Ribbon Accents, Illustrated Flowers, Polaroid, Share) -->
+      <div class="lg:col-span-5 glass-card rounded-[30px] p-6 space-y-5">
+        <!-- 1. Select 5 Containers / Wrappers -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#4A82C4] mb-2">
+            1. Pilih Wadah / Pembungkus (5 Gaya)
+          </label>
+          <div class="grid grid-cols-5 gap-2" id="wrapSelectorGrid"></div>
+        </div>
+
+        <!-- 1b. Select Ribbon / Bow Accent -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#D85A88] mb-2">
+            Pita &amp; Aksen Simpul
+          </label>
+          <div class="flex flex-wrap gap-1.5" id="ribbonSelectorRow"></div>
+        </div>
+
+        <!-- 2. Illustrated Stems & Flower Heads -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#4A82C4] mb-1.5">
+            3. Tempel Kartu Polaroid Kenangan
+          </label>
+          <div class="flex gap-2">
+            <input type="text" id="polaroidCaptionInput" maxlength="34" placeholder="Caption kenangan singkat..."
+              class="flex-1 px-3.5 py-2 rounded-xl bg-white/90 border border-blue-200 text-xs focus:outline-none focus:border-[#F48FB1]" />
+            <button onclick="addPolaroidToBoard()"
+              class="px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-[#4A82C4] hover:bg-blue-100 transition cursor-pointer">
+              + Polaroid
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. Personal Message & PIN -->
+        <div class="space-y-2 pt-1 border-t border-pink-100">
+          <label class="block text-xs font-bold uppercase tracking-wider text-[#D85A88]">
+            4. Pesan &amp; Kunci Kado
+          </label>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="text" id="inputRecipient" placeholder="Untuk siapa?"
+              class="col-span-2 px-3.5 py-2 rounded-xl bg-white/90 border border-pink-200 text-xs focus:outline-none focus:border-[#7EB6FF]" />
+            <input type="text" id="inputPin" maxlength="4" placeholder="PIN: 1234"
+              class="px-3 py-2 rounded-xl bg-white/90 border border-pink-200 text-xs text-center focus:outline-none focus:border-[#7EB6FF]" />
+          </div>
+          <textarea id="inputMessage" rows="2" placeholder="Tulis pesan manis atau ucapan spesial di sini..."
+            class="w-full px-3.5 py-2 rounded-xl bg-white/90 border border-pink-200 text-xs focus:outline-none focus:border-[#7EB6FF]"></textarea>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex gap-2.5 pt-1">
+          <button onclick="openFullGiftPlayer()"
+            class="flex-1 py-3 rounded-full text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-[#F48FB1] to-[#7EB6FF] shadow-md hover:opacity-95 transition cursor-pointer">
+            Mainkan Kado Penuh ✨
+          </button>
+          <button onclick="copyShareableGiftLink()"
+            class="px-4 py-3 rounded-full text-xs sm:text-sm font-semibold bg-white border border-blue-200 text-[#4A82C4] hover:bg-blue-50 transition cursor-pointer">
+            🔗 Salin Link
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: SPLIT-SCREEN MOMENT & TEMPLATE CATALOG (MATCHING REFERENCE SCREENSHOT) -->
+  <section id="katalog" class="max-w-6xl mx-auto px-5 py-16">
+    <div class="text-center mb-8">
+      <span class="inline-block px-4 py-1 rounded-full bg-white/85 border border-blue-200 text-[11px] font-bold tracking-widest uppercase text-[#4A82C4] mb-3">
+        📖 Katalog Momen &amp; Template Interaktif
+      </span>
+      <h2 class="font-serif-editorial text-4xl sm:text-5xl font-bold mb-2">
+        Mau bikin apa <em class="text-[#D85A88]">buat dia?</em>
+      </h2>
+      <p class="max-w-xl mx-auto text-sm sm:text-base text-[#6C627D]">
+        Pilih kategori momen di bawah, klik <b>Lihat contoh</b> untuk mencoba animasi interaktifnya di panel pratinjau kanan, lalu tekan <b>Pilih ini</b>!
+      </p>
+    </div>
+
+    <!-- Category Filter Bar -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-3 mb-4" id="categoryFilterBar"></div>
+
+    <!-- Split Screen Container -->
+    <div class="grid lg:grid-cols-12 gap-6 items-stretch">
+      <!-- LEFT PANEL: Template Cards Grid -->
+      <div class="lg:col-span-7 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="text-xs font-bold text-[#6C627D]" id="catalogCountLabel">Menampilkan semua template pilihan</span>
+            <div class="flex items-center gap-2">
+              <select id="catalogSortSelect" onchange="renderTemplateCards()"
+                class="px-3 py-1 rounded-full text-xs font-semibold bg-white border border-blue-200 text-[#4A82C4] focus:outline-none cursor-pointer">
+                <option value="featured">Urutkan: Paling cocok</option>
+                <option value="az">Nama: A - Z</option>
+                <option value="fav-first">Favorit dulu</option>
+              </select>
+              <button type="button" onclick="toggleOnlyFavorites()" id="favFilterBtn"
+                class="px-3 py-1 rounded-full text-xs font-semibold bg-white border border-pink-200 text-[#D85A88] hover:bg-pink-50 transition cursor-pointer">
+                ♡ Favorit (<span id="favCount">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4" id="templateCardsGrid"></div>
+        </div>
+
+        <!-- Bottom Progress & Apply Bar (Inspired by reference) -->
+        <div class="mt-5 glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex-1 min-w-[180px]">
+            <div class="flex justify-between text-[11px] font-semibold text-[#6C627D] mb-1">
+              <span>Template aktif: <b id="activeTemplateName" class="text-[#D85A88]">Museum Kecil Tentang Kamu</b></span>
+              <span>Siap dimainkan</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-pink-100 overflow-hidden">
+              <div class="h-full w-4/5 rounded-full bg-gradient-to-r from-[#F48FB1] to-[#7EB6FF]"></div>
+            </div>
+          </div>
+          <button onclick="applyTemplateToStudio()"
+            class="px-5 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-[#D85A88] to-[#4A82C4] shadow hover:opacity-95 transition cursor-pointer">
+            Gunakan Template Ini →
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: Live Interactive Preview Stage -->
+      <div class="lg:col-span-5 glass-card rounded-[30px] p-5 flex flex-col justify-between bg-gradient-to-b from-[#FFF5F9]/90 to-[#EDF6FF]/90">
+        <div class="flex items-center justify-between mb-3">
+          <span class="px-3 py-1 rounded-full bg-white/90 border border-blue-200 text-[10px] font-bold tracking-widest uppercase text-[#4A82C4]">
+            PRATINJAU INTERAKTIF
+          </span>
+          <span class="text-xs font-semibold text-[#D85A88]" id="previewCategoryBadge">Anniversary · Ulang tahun</span>
+        </div>
+
+        <!-- Dynamic Interactive Template Stage -->
+    // Hold-to-Bloom with clean progress & reset state
+    let bloomHoldTimer = null;
+    let bloomCompleted = false;
+
+    function beginHoldBloom() {
+      if (bloomCompleted) return;
+      const target = document.getElementById('holdBloomTarget');
+      const label = document.getElementById('holdBloomLabel');
+      target.classList.add('holding');
+      label.textContent = 'Kelopak mulai mekar... tahan terus!';
+      clearTimeout(bloomHoldTimer);
+      bloomHoldTimer = setTimeout(() => {
+        bloomCompleted = true;
+        target.textContent = '🌸';
+        target.classList.remove('holding');
+        label.textContent = 'Mekar sempurna! ✨';
+        triggerPetalShower();
+        setTimeout(() => setStage(1), 650);
+      }, 1500);
+    }
+
+    function cancelHoldBloom() {
+      if (bloomCompleted) return;
+      clearTimeout(bloomHoldTimer);
+      bloomHoldTimer = null;
+      const target = document.getElementById('holdBloomTarget');
+      target.classList.remove('holding');
+      target.textContent = '🌷';
+      document.getElementById('holdBloomLabel').textContent = 'Tahan terus jangan dilepas...';
+    }
+
+    function resetHoldBloom() {
+      clearTimeout(bloomHoldTimer);
+      bloomHoldTimer = null;
+      bloomCompleted = false;
+      const target = document.getElementById('holdBloomTarget');
+      target.classList.remove('holding');
+      target.textContent = '🌷';
+      document.getElementById('holdBloomLabel').textContent = 'Tahan terus jangan dilepas...';
+    }
+
+    // HTML5 Canvas Scratch Card with safe dimensions & clean re-init
+    function setupStageScratchCanvas() {
+      const canvas = document.getElementById('stageScratchCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const parent = canvas.parentElement;
+      const w = Math.max(240, (parent ? parent.clientWidth : canvas.offsetWidth) || 320);
+      const h = Math.max(120, (parent ? parent.clientHeight : canvas.offsetHeight) || 144);
+      canvas.width = w;
+      canvas.height = h;
+
+      ctx.globalCompositeOperation = 'source-over';
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#F48FB1');
+      grad.addColorStop(1, '#7EB6FF');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '600 14px Plus Jakarta Sans';
+      ctx.textAlign = 'center';
+      ctx.fillText('✨ Gosok kartu ini untuk membuka ✨', w / 2, h / 2 + 5);
+
+      let isDrawing = false;
+      const getPos = (clientX, clientY) => {
+        const r = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / Math.max(1, r.width);
+        const scaleY = canvas.height / Math.max(1, r.height);
+        return {
+          x: (clientX - r.left) * scaleX,
+          y: (clientY - r.top) * scaleY
+        };
+      };
+      const erase = (clientX, clientY) => {
+        const pt = getPos(clientX, clientY);
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 20, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      canvas.onmousedown = e => { isDrawing = true; erase(e.clientX, e.clientY); };
+      window.addEventListener('mouseup', () => { isDrawing = false; });
+      canvas.onmousemove = e => { if (isDrawing) erase(e.clientX, e.clientY); };
+      canvas.ontouchstart = e => {
+        if (!e.touches.length) return;
+        isDrawing = true;
+        erase(e.touches[0].clientX, e.touches[0].clientY);
+      };
+      canvas.ontouchmove = e => {
+        e.preventDefault();
+        if (!isDrawing || !e.touches.length) return;
+        erase(e.touches[0].clientX, e.touches[0].clientY);
+      };
+      canvas.ontouchend = () => { isDrawing = false; };
+    }
+    setInterval(spawnSinglePetal, 1500);
+
+    function triggerPetalShower() {
+      for (let i = 0; i < 20; i++) setTimeout(spawnSinglePetal, i * 65);
+      showToast('🌸 Kelopak pink & kupu-kupu biru ditaburkan!');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toastBanner');
+      t.textContent = msg;
+      t.classList.remove('translate-y-24');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('translate-y-24'), 2700);
+    }
+
+    /* ==========================================================================
+       4. SECTION 3: LUSH BOUQUET BUILDER (5 CONTAINERS, RIBBONS, FLOWERS, POLAROIDS)
+       ========================================================================== */
+    const wrapStyles = [
+      { id: 'cloud-pink', kind: 'wrap', name: 'Pink Silk', outer: '#FFE1EE', inner: '#FFF7FA', stroke: '#F48FB1' },
+      { id: 'sky-breeze', kind: 'wrap', name: 'Sky Wrap', outer: '#CFE6FF', inner: '#F2F8FF', stroke: '#7EB6FF' },
+      { id: 'kraft-cream', kind: 'wrap', name: 'Kraft Cream', outer: '#F6E8D5', inner: '#FFFDF9', stroke: '#D4B483' },
+      { id: 'glass-vase', kind: 'vase', name: 'Vas Kaca', outer: '#E3F2FD', inner: '#FFFFFF', stroke: '#90CAF9' },
+      { id: 'ceramic-pot', kind: 'pot', name: 'Pot Pastel', outer: '#FFD6E5', inner: '#DCEEFF', stroke: '#F48FB1' }
+    ];
+    let selectedWrapId = 'cloud-pink';
+
+    const ribbonAccents = [
+      { id: 'pink-bow', name: 'Pita Pink', color: '#F48FB1' },
+      { id: 'sky-bow', name: 'Pita Biru', color: '#7EB6FF' },
+      { id: 'lavender-bow', name: 'Pita Lilac', color: '#B39DDB' },
+      { id: 'gold-bow', name: 'Pita Emas', color: '#E6B85C' }
+    ];
+    let selectedRibbonId = 'sky-bow';
+
+      ['pin', 'hold', 'scratch'].forEach(m => {
+        document.getElementById('mode-' + m).classList.toggle('hidden', m !== mode);
+      });
+      if (mode === 'scratch') setupStageScratchCanvas();
+    }
+
+    let stagePinVal = '';
+    function enterStagePin(digit) {
+      if (stagePinVal.length >= 4) return;
+      stagePinVal += digit;
+      renderStagePinDots();
+      if (stagePinVal.length === 4) {
+        if (stagePinVal === '1234') {
+          showToast('🔓 Kunci terbuka! Lanjut ke Scene 02...');
+          setTimeout(() => { setStage(1); stagePinVal = ''; renderStagePinDots(); }, 450);
+        } else {
+          showToast('❌ Coba kode 1234 ya!');
+          setTimeout(() => { stagePinVal = ''; renderStagePinDots(); }, 450);
+        }
+      }
+    }
+    function resetStagePin() { stagePinVal = stagePinVal.slice(0, -1); renderStagePinDots(); }
+    function renderStagePinDots() {
+      document.querySelectorAll('#stagePinDots span').forEach((dot, i) => {
+        dot.style.background = i < stagePinVal.length ? '#D85A88' : 'transparent';
+      });
+    }
+
+    // Hold-to-Bloom
+    let bloomHoldTimer = null;
+    function beginHoldBloom() {
+      const target = document.getElementById('holdBloomTarget');
+      const label = document.getElementById('holdBloomLabel');
+      target.classList.add('holding');
+      label.textContent = 'Kelopak mulai mekar... tahan terus!';
+      bloomHoldTimer = setTimeout(() => {
+        target.textContent = '🌸';
+        label.textContent = 'Mekar sempurna! ✨';
+        triggerPetalShower();
+        setTimeout(() => setStage(1), 650);
+      }, 1500);
+    }
+    function cancelHoldBloom() {
+      clearTimeout(bloomHoldTimer);
+      const target = document.getElementById('holdBloomTarget');
+      target.classList.remove('holding');
+      if (target.textContent !== '🌸') {
+        document.getElementById('holdBloomLabel').textContent = 'Tahan terus jangan dilepas...';
+      }
+    }
+
+    // HTML5 Canvas Scratch Card
+    function setupStageScratchCanvas() {
+      const canvas = document.getElementById('stageScratchCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.offsetWidth || 320;
+      canvas.height = canvas.offsetHeight || 140;
+
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, '#F48FB1');
+      grad.addColorStop(1, '#7EB6FF');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '600 14px Plus Jakarta Sans';
+      ctx.textAlign = 'center';
+      ctx.fillText('✨ Gosok kartu ini untuk membuka ✨', canvas.width / 2, canvas.height / 2 + 5);
+
+      let isDrawing = false;
+      const erase = (x, y) => {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(x, y, 20, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      canvas.onmousedown = () => isDrawing = true;
+      canvas.onmouseup = () => isDrawing = false;
+      canvas.onmousemove = e => {
+        if (!isDrawing) return;
+        const r = canvas.getBoundingClientRect();
+        erase(e.clientX - r.left, e.clientY - r.top);
+      };
+      canvas.ontouchmove = e => {
+        e.preventDefault();
+        const r = canvas.getBoundingClientRect();
+        erase(e.touches[0].clientX - r.left, e.touches[0].clientY - r.top);
+      };
+    }
+
+    /* ==========================================================================
+       3. SECTION 2: MYSTERY SEED GACHA
+       ========================================================================== */
+    const mysterySeeds = [
+      { id: 'sakura', name: 'Sakura Blush', meaning: 'Melambangkan kelembutan hati dan awal cerita baru yang indah.' },
+      { id: 'hydrangea', name: 'Blue Hydrangea', meaning: 'Simbol ketulusan, rasa terima kasih, dan ketenangan langit biru.' },
+      { id: 'tulip', name: 'Pink Tulip', meaning: 'Perhatian tulus yang tumbuh pelan-pelan dan selalu bikin hangat.' },
+      { id: 'freesia', name: 'Pastel Freesia', meaning: 'Persahabatan manis, keceriaan, dan kepercayaan penuh.' },
+      { id: 'daisy', name: 'Sky Daisy', meaning: 'Energi positif sederhana yang selalu berhasil bikin tersenyum.' }
+    ];
+    let latestGachaFlower = null;
+
+    function waterMysterySeed() {
+      const vis = document.getElementById('gachaVisual');
+      vis.innerHTML = '🌱';
+      vis.style.transform = 'scale(0.85)';
+      setTimeout(() => {
+        latestGachaFlower = mysterySeeds[Math.floor(Math.random() * mysterySeeds.length)];
+        vis.innerHTML = getFlowerSVG(latestGachaFlower.id, 78);
+        vis.style.transform = 'scale(1.15) rotate(6deg)';
+        document.getElementById('gachaFlowerName').textContent = latestGachaFlower.name;
+        document.getElementById('gachaFlowerDesc').textContent = latestGachaFlower.meaning;
+        document.getElementById('btnAddGacha').disabled = false;
+      }, 300);
+    }
+
+    function addGachaFlowerToBouquet() {
+      if (!latestGachaFlower) return;
+      addFlowerToBouquet(latestGachaFlower.id);
+      document.getElementById('studio').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    /* ==========================================================================
+       4. SECTION 3: LUSH BOUQUET BUILDER (5 WRAPS, SVG FLOWERS, POLAROIDS)
+       ========================================================================== */
+    const wrapStyles = [
+      { id: 'cloud-pink', name: 'Blush Silk', outer: '#FFE1EE', inner: '#FFF7FA', stroke: '#F48FB1', ribbon: '#7EB6FF' },
+      { id: 'sky-breeze', name: 'Sky Blue', outer: '#CFE6FF', inner: '#F2F8FF', stroke: '#7EB6FF', ribbon: '#F48FB1' },
+      { id: 'dual-dream', name: 'Cotton Candy', outer: '#FFD6E5', inner: '#DCEEFF', stroke: '#B39DDB', ribbon: '#F48FB1' },
+      { id: 'ivory-pearl', name: 'Pearl White', outer: '#FFFFFF', inner: '#FFF0F6', stroke: '#CFE6FF', ribbon: '#7EB6FF' },
+      { id: 'lavender-mist', name: 'Lilac Sky', outer: '#E5DCFF', inner: '#F5F2FF', stroke: '#9FA8DA', ribbon: '#F48FB1' }
+    ];
+    let selectedWrapId = 'dual-dream';
+
+    const flowerCatalog = [
+      { id: 'sakura', label: 'Sakura', role: 'TANGKAI' },
+      { id: 'tulip', label: 'Pink Tulip', role: 'TANGKAI' },
+      { id: 'hydrangea', label: 'Hydrangea', role: 'KEPALA' },
+      { id: 'freesia', label: 'Freesia', role: 'TANGKAI' },
+      { id: 'daisy', label: 'White Daisy', role: 'KEPALA' },
+      { id: 'lavender', label: 'Bluebell', role: 'TANGKAI' },
+      { id: 'butterfly', label: 'Kupu Biru', role: 'AKSEN' },
+      { id: 'ribbon', label: 'Pita Mini', role: 'AKSEN' }
+    ];
+
+    function getFlowerSVG(id, size = 76) {
+      const svgs = {
+        sakura: `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+          <path d="M50 52 Q48 78 50 96" stroke="#7CB387" stroke-width="4" stroke-linecap="round" fill="none"/>
+          <path d="M50 74 Q36 68 32 76 Q42 82 50 76" fill="#98CFA3"/>
+          <g transform="translate(50,42)">
+            <circle cx="0" cy="-18" r="14" fill="#FFB7D2"/><circle cx="17" cy="-6" r="14" fill="#FFC4DA"/>
+            <circle cx="11" cy="14" r="14" fill="#FFB7D2"/><circle cx="-11" cy="14" r="14" fill="#FFC4DA"/>
+            <circle cx="-17" cy="-6" r="14" fill="#FFB7D2"/>
+            <circle cx="0" cy="0" r="8" fill="#FFF3B0"/>
+          </g></svg>`,
+        tulip: `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+          <path d="M50 48 L50 96" stroke="#72AE80" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M50 82 Q30 62 28 48 Q44 62 50 78" fill="#8EC99B"/>
+          <path d="M32 32 C32 14, 44 10, 50 22 C56 10, 68 14, 68 32 C68 48, 58 54, 50 54 C42 54, 32 48, 32 32 Z" fill="#F48FB1"/>
+          <path d="M41 28 C41 14, 50 8, 50 8 C50 8, 59 14, 59 28 C59 44, 50 52, 50 52 C50 52, 41 44, 41 28 Z" fill="#FFBCD4"/>
+        </svg>`,
+        hydrangea: `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+          <path d="M50 56 L50 95" stroke="#7CB387" stroke-width="4" stroke-linecap="round"/>
+          <g transform="translate(50,40)">
+            <circle cx="-16" cy="-10" r="13" fill="#90CAF9"/><circle cx="15" cy="-12" r="13" fill="#A5D6FF"/>
+            <circle cx="0" cy="-20" r="13" fill="#BBDEFB"/><circle cx="-18" cy="10" r="13" fill="#7EB6FF"/>
+            <circle cx="16" cy="9" r="13" fill="#90CAF9"/><circle cx="0" cy="4" r="14" fill="#CFE6FF"/>
+            <circle cx="-12" cy="-6" r="3" fill="#FFF9C4"/><circle cx="12" cy="-7" r="3" fill="#FFF9C4"/><circle cx="0" cy="4" r="3.5" fill="#FFF9C4"/>
+          </g></svg>`,
+        freesia: `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+          <path d="M52 24 Q46 60 50 96" stroke="#7CB387" stroke-width="3.5" fill="none"/>
+          <circle cx="48" cy="22" r="11" fill="#FFE082"/><circle cx="38" cy="34" r="11" fill="#FFD54F"/>
+          <circle cx="58" cy="38" r="11" fill="#FFECB3"/><circle cx="44" cy="48" r="10" fill="#FFD54F"/>
+        </svg>`,
+        daisy: `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+          <path d="M50 52 L50 96" stroke="#7CB387" stroke-width="4" stroke-linecap="round"/>
+          <g transform="translate(50,38)">
+            <ellipse cx="0" cy="-18" rx="6" ry="14" fill="#FFFFFF" stroke="#E3F2FD" stroke-width="1.5"/>
+            <ellipse cx="0" cy="18" rx="6" ry="14" fill="#FFFFFF" stroke="#E3F2FD" stroke-width="1.5"/>
+            <ellipse cx="-18" cy="0" rx="14" ry="6" fill="#FFFFFF" stroke="#E3F2FD" stroke-width="1.5"/>
+            <ellipse cx="18" cy="0" rx="14" ry="6" fill="#FFFFFF" stroke="#E3F2FD" stroke-width="1.5"/>
+            <ellipse cx="-13" cy="-13" rx="12" ry="6" transform="rotate(45 -13 -13)" fill="#FFFFFF"/>
+            <ellipse cx="13" cy="13" rx="12" ry="6" transform="rotate(45 13 13)" fill="#FFFFFF"/>
+            <ellipse cx="13" cy="-13" rx="12" ry="6" transform="rotate(-45 13 -13)" fill="#FFFFFF"/>
+            <ellipse cx="-13" cy="13" rx="12" ry="6" transform="rotate(-45 -13 13)" fill="#FFFFFF"/>
+            <circle cx="0" cy="0" r="10" fill="#FFD54F"/>
+          </g></svg>`,
+        lavender: `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+          <path d="M50 22 L50 96" stroke="#7CB387" stroke-width="3.5" stroke-linecap="round"/>
+          <ellipse cx="44" cy="24" rx="7" ry="5" fill="#9FA8DA"/><ellipse cx="56" cy="28" rx="7" ry="5" fill="#7EB6FF"/>
+          <ellipse cx="43" cy="36" rx="8" ry="5" fill="#7EB6FF"/><ellipse cx="57" cy="40" rx="8" ry="5" fill="#9FA8DA"/>
+          <ellipse cx="44" cy="48" rx="8" ry="5" fill="#90CAF9"/><ellipse cx="56" cy="52" rx="8" ry="5" fill="#7EB6FF"/>
+        </svg>`,
+        butterfly: `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+          <path d="M48 48 C22 22, 12 46, 36 56 C18 66, 28 84, 48 62 Z" fill="#90CAF9" stroke="#4A82C4" stroke-width="1.5"/>
+          <path d="M52 48 C78 22, 88 46, 64 56 C82 66, 72 84, 52 62 Z" fill="#FFB7D2" stroke="#D85A88" stroke-width="1.5"/>
+          <rect x="48" y="36" width="4" height="32" rx="2" fill="#4A82C4"/>
+        </svg>`,
+        ribbon: `<svg width="${size}" height="${size}" viewBox="0 0 100 100">
+          <path d="M50 50 C25 30, 15 55, 45 55 Z" fill="#F48FB1"/>
+          <path d="M50 50 C75 30, 85 55, 55 55 Z" fill="#7EB6FF"/>
+          <path d="M46 54 L34 82 L44 78 L50 56 Z" fill="#F48FB1"/>
+          <path d="M54 54 L66 82 L56 78 L50 56 Z" fill="#7EB6FF"/>
+          <circle cx="50" cy="52" r="7" fill="#FFF0F6" stroke="#D85A88" stroke-width="2"/>
+        </svg>`
+      };
+      return svgs[id] || svgs.sakura;
+    }
+
+    function renderBouquetWrapper() {
+      const w = wrapStyles.find(x => x.id === selectedWrapId) || wrapStyles[0];
+      const r = ribbonAccents.find(x => x.id === selectedRibbonId) || ribbonAccents[1];
+      const container = document.getElementById('wrapperSvgContainer');
+      if (!container) return;
+
+      if (w.kind === 'vase') {
+        container.innerHTML = `
+          <svg viewBox="0 0 300 260" fill="none" class="w-full drop-shadow-md">
+            <rect x="108" y="45" width="84" height="22" rx="8" fill="${w.inner}" fill-opacity="0.75" stroke="${w.stroke}" stroke-width="2.5"/>
+            <path d="M114 67 C82 95, 76 165, 96 225 C102 242, 198 242, 204 225 C224 165, 218 95, 186 67 Z" fill="${w.outer}" fill-opacity="0.68" stroke="${w.stroke}" stroke-width="2.5"/>
+            <path d="M108 92 L116 212" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+            <rect x="92" y="138" width="116" height="12" rx="6" fill="${r.color}"/>
+            <path d="M150 144 C122 126, 110 152, 144 150 Z" fill="${r.color}"/>
+            <path d="M150 144 C178 126, 190 152, 156 150 Z" fill="${r.color}"/>
+            <circle cx="150" cy="144" r="7" fill="#FFFFFF" stroke="${r.color}" stroke-width="2.5"/>
+          </svg>
+        `;
+        return;
+      }
+
+      if (w.kind === 'pot') {
+        container.innerHTML = `
+          <svg viewBox="0 0 300 260" fill="none" class="w-full drop-shadow-md">
+            <rect x="88" y="88" width="124" height="24" rx="10" fill="${w.inner}" stroke="${w.stroke}" stroke-width="2.5"/>
+            <path d="M98 112 L114 224 C116 234, 184 234, 186 224 L202 112 Z" fill="${w.outer}" stroke="${w.stroke}" stroke-width="2.5"/>
+            <path d="M150 162 C122 142, 110 170, 144 168 Z" fill="${r.color}"/>
+            <path d="M150 162 C178 142, 190 170, 156 168 Z" fill="${r.color}"/>
+            <path d="M145 166 L128 206 L140 200 L150 170 Z" fill="${r.color}"/>
+            <path d="M155 166 L172 206 L160 200 L150 170 Z" fill="${r.color}"/>
+            <circle cx="150" cy="165" r="8" fill="#FFFFFF" stroke="${r.color}" stroke-width="2.5"/>
+          </svg>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <svg viewBox="0 0 300 290" fill="none" class="w-full drop-shadow-md">
+          <path d="M48 45 L150 278 L252 45 Q150 82 48 45 Z" fill="${w.outer}" stroke="${w.stroke}" stroke-width="2.5"/>
+          <path d="M30 78 L150 278 L112 52 Z" fill="${w.inner}" stroke="${w.stroke}" stroke-width="2"/>
+          <path d="M270 78 L150 278 L188 52 Z" fill="${w.inner}" stroke="${w.stroke}" stroke-width="2"/>
+          <path d="M74 96 L150 278 L226 96 Q150 124 74 96 Z" fill="${w.outer}" stroke="${w.stroke}" stroke-width="2"/>
+          <path d="M150 198 C115 176, 102 208, 144 206 Z" fill="${r.color}"/>
+          <path d="M150 198 C185 176, 198 208, 156 206 Z" fill="${r.color}"/>
+          <path d="M145 204 L126 254 L140 246 L150 208 Z" fill="${r.color}"/>
+          <path d="M155 204 L174 254 L160 246 L150 208 Z" fill="${r.color}"/>
+          <circle cx="150" cy="201" r="9" fill="#FFFFFF" stroke="${r.color}" stroke-width="3"/>
+        </svg>
+      `;
+    }
+
+    function initStudioControls() {
+      // 5 Container / Wrapper Buttons
+      const wrapGrid = document.getElementById('wrapSelectorGrid');
+      wrapGrid.innerHTML = '';
+      wrapStyles.forEach(w => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'p-1.5 rounded-xl bg-white border-2 text-center transition cursor-pointer ' +
+          (w.id === selectedWrapId ? 'border-[#D85A88] shadow-sm' : 'border-transparent hover:border-blue-200');
+        btn.innerHTML = `
+          <div class="w-7 h-7 mx-auto rounded-full mb-1 border border-white shadow-inner" style="background:linear-gradient(135deg, ${w.outer}, ${w.stroke});"></div>
+          <span class="block text-[10px] font-semibold text-[#383045] truncate">${w.name}</span>
+        `;
+        btn.onclick = () => {
+          selectedWrapId = w.id;
+          initStudioControls();
+          renderBouquetWrapper();
+        };
+        wrapGrid.appendChild(btn);
+      });
+
+      // Ribbon Selector Row
+      const ribbonRow = document.getElementById('ribbonSelectorRow');
+      ribbonRow.innerHTML = '';
+      ribbonAccents.forEach(r => {
+        const rBtn = document.createElement('button');
+        rBtn.type = 'button';
+        const active = r.id === selectedRibbonId;
+        rBtn.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1.5 ' +
+          (active ? 'bg-white border-[#4A82C4] text-[#383045] shadow-sm' : 'bg-white/75 border-pink-100 text-[#6C627D]');
+        rBtn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${r.color}"></span>${r.name}`;
+        rBtn.onclick = () => {
+          selectedRibbonId = r.id;
+          initStudioControls();
+          renderBouquetWrapper();
+        };
+        ribbonRow.appendChild(rBtn);
+      });
+
+      // Flower Tiles
+      const flowerGrid = document.getElementById('flowerPaletteGrid');
+      flowerGrid.innerHTML = '';
+      flowerCatalog.forEach(f => {
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'p-2 rounded-2xl bg-white/95 border border-pink-100 hover:border-[#7EB6FF] hover:bg-blue-50/60 text-center transition cursor-pointer flex flex-col items-center';
+        tile.innerHTML = `
+          <div class="w-11 h-11 flex items-center justify-center">${getFlowerSVG(f.id, 44)}</div>
+          <span class="text-[11px] font-bold text-[#383045] mt-0.5 leading-tight">${f.label}</span>
+          <span class="text-[9px] font-bold tracking-wider text-[#4A82C4] mt-0.5">${f.role}</span>
+        `;
+        tile.onclick = () => addFlowerToBouquet(f.id);
+        flowerGrid.appendChild(tile);
+      });
+    }
+
+    const bouquetCanvas = document.getElementById('bouquetCanvas');
+    let selectedCanvasNode = null;
+    let activeDragNode = null;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let maxZ = 15;
+
+    function addFlowerToBouquet(flowerId, preset = null) {
+      const currentFlowers = document.querySelectorAll('.draggable-node[data-kind="flower"]').length;
+      if (!preset && currentFlowers >= 12) {
+        return showToast('🌷 Maksimal 12 bunga di buket! Hapus atau klik Ulangi.');
+      }
+
+      const node = document.createElement('div');
+      node.className = 'draggable-node pop-in';
+      node.dataset.kind = 'flower';
+      node.innerHTML = getFlowerSVG(flowerId, 82);
+
+      const boardW = bouquetCanvas.clientWidth || 460;
+      const state = preset || {
+        kind: 'flower',
+        flowerId,
+        x: Math.max(20, Math.min(boardW - 100, (boardW / 2 - 41) + (Math.random() * 140 - 70))),
+        y: 120 + (Math.random() * 95),
+        scale: 1,
+        rotate: Math.random() * 34 - 17,
+        z: ++maxZ
+      };
+      node._data = state;
+      applyNodeStyle(node);
+      bindDragEvents(node);
+      bouquetCanvas.appendChild(node);
+      selectCanvasNode(node);
+      updateFlowerCounter();
+    }
+
+    function addPolaroidToBoard(preset = null) {
+      const input = document.getElementById('polaroidCaptionInput');
+      const caption = preset ? preset.caption : (input.value.trim() || 'Momen Manis Kita ☁️');
+      const emoji = preset ? preset.emoji : ['📸', '🧸', '🍰', '🌷', '💌'][Math.floor(Math.random() * 5)];
+
+      const node = document.createElement('div');
+      node.className = 'draggable-node pop-in';
+      node.dataset.kind = 'polaroid';
+      node.innerHTML = `
+        <div class="bg-white p-2 pb-4 rounded-xl shadow-lg border border-pink-100 w-32 text-center">
+          <div class="h-20 rounded-lg bg-gradient-to-br from-[#FFD6E5] to-[#CFE6FF] flex items-center justify-center text-3xl mb-1.5">${emoji}</div>
+          <p class="text-[11px] font-semibold text-[#383045] leading-tight">${escapeHTML(caption)}</p>
+        </div>
+      `;
+      const state = preset || {
+        kind: 'polaroid',
+        emoji,
+        caption,
+        x: 34 + Math.random() * 80,
+        y: 65 + Math.random() * 140,
+        scale: 1,
+        rotate: Math.random() * 16 - 8,
+        z: ++maxZ
+      };
+      node._data = state;
+      applyNodeStyle(node);
+      bindDragEvents(node);
+      bouquetCanvas.appendChild(node);
+      selectCanvasNode(node);
+      if (!preset) input.value = '';
+    }
+
+    function applyNodeStyle(node) {
+      const d = node._data;
+      node.style.left = d.x + 'px';
+      node.style.top = d.y + 'px';
+      node.style.zIndex = d.z;
+      node.style.transform = `scale(${d.scale}) rotate(${d.rotate}deg)`;
+    }
+
+    function selectCanvasNode(node) {
+      document.querySelectorAll('.draggable-node').forEach(n => n.classList.remove('selected'));
+      selectedCanvasNode = node;
+      if (node) node.classList.add('selected');
+    }
+
+    function adjustSelectedItem(prop, delta) {
+      if (!selectedCanvasNode) return showToast('Klik dulu bunga atau Polaroid di kanvas!');
+      if (prop === 'scale') selectedCanvasNode._data.scale = Math.min(2.1, Math.max(0.55, selectedCanvasNode._data.scale + delta));
+      if (prop === 'rotate') selectedCanvasNode._data.rotate += delta;
+      if (prop === 'z') selectedCanvasNode._data.z = ++maxZ;
+      applyNodeStyle(selectedCanvasNode);
+    }
+
+    function removeSelectedItem() {
+      if (!selectedCanvasNode) return;
+      selectedCanvasNode.remove();
+      selectedCanvasNode = null;
+      updateFlowerCounter();
+    }
+
+    function resetBouquetCanvas() {
+      document.querySelectorAll('.draggable-node').forEach(n => n.remove());
+      selectedCanvasNode = null;
+      updateFlowerCounter();
+    }
+
+    function autoFillLushBouquet() {
+      resetBouquetCanvas();
+      const boardW = bouquetCanvas.clientWidth || 460;
+      const cx = boardW / 2 - 41;
+      const arrangement = [
+        { id: 'hydrangea', dx: -48, dy: 135, r: -18, s: 1.08 },
+        { id: 'hydrangea', dx: 48, dy: 135, r: 18, s: 1.08 },
+        { id: 'sakura', dx: 0, dy: 118, r: 0, s: 1.15 },
+        { id: 'tulip', dx: -68, dy: 168, r: -26, s: 1.02 },
+        { id: 'tulip', dx: 68, dy: 168, r: 26, s: 1.02 },
+        { id: 'freesia', dx: -26, dy: 155, r: -10, s: 1.05 },
+        { id: 'freesia', dx: 26, dy: 155, r: 10, s: 1.05 },
+        { id: 'daisy', dx: 0, dy: 175, r: 4, s: 1.0 },
+        { id: 'butterfly', dx: -52, dy: 96, r: -15, s: 0.9 }
+      ];
+      arrangement.forEach((item, idx) => {
+        setTimeout(() => {
+          addFlowerToBouquet(item.id, {
+            kind: 'flower',
+            flowerId: item.id,
+            x: cx + item.dx,
+            y: item.dy,
+            scale: item.s,
+            rotate: item.r,
+            z: 5 + idx
+          });
+        }, idx * 55);
+      });
+    }
+
+    function updateFlowerCounter() {
+      const count = document.querySelectorAll('.draggable-node[data-kind="flower"]').length;
+      document.getElementById('flowerCounter').textContent = count;
+    }
+
+    function bindDragEvents(el) {
+      el.onmousedown = e => {
+        e.stopPropagation();
+        selectCanvasNode(el);
+        const rect = el.getBoundingClientRect();
+        dragOffsetX = e.clientX - rect.left;
+        dragOffsetY = e.clientY - rect.top;
+        activeDragNode = el;
+      };
+
+      el.ontouchstart = e => {
+        if (!e.touches.length) return;
+        e.stopPropagation();
+        selectCanvasNode(el);
+        const t = e.touches[0];
+        const rect = el.getBoundingClientRect();
+        dragOffsetX = t.clientX - rect.left;
+        dragOffsetY = t.clientY - rect.top;
+        activeDragNode = el;
+      };
+    }
+
+    window.addEventListener('mousemove', e => {
+      if (!activeDragNode) return;
+      const box = bouquetCanvas.getBoundingClientRect();
+      activeDragNode._data.x = Math.max(8, Math.min(box.width - 78, e.clientX - box.left - dragOffsetX));
+      activeDragNode._data.y = Math.max(46, Math.min(box.height - 96, e.clientY - box.top - dragOffsetY));
+      applyNodeStyle(activeDragNode);
+    });
+
+    window.addEventListener('mouseup', () => {
+      activeDragNode = null;
+    });
+
+    window.addEventListener('touchmove', e => {
+      if (!activeDragNode || !e.touches.length) return;
+      const t = e.touches[0];
+      const box = bouquetCanvas.getBoundingClientRect();
+      activeDragNode._data.x = Math.max(8, Math.min(box.width - 78, t.clientX - box.left - dragOffsetX));
+      activeDragNode._data.y = Math.max(46, Math.min(box.height - 96, t.clientY - box.top - dragOffsetY));
+      applyNodeStyle(activeDragNode);
+    }, { passive: true });
+
+    window.addEventListener('touchend', () => {
+      activeDragNode = null;
+    });
+
+    bouquetCanvas.addEventListener('click', () => selectCanvasNode(null));
+
+    /* ==========================================================================
+       5. SECTION 4: SPLIT-SCREEN MOMENT & TEMPLATE CATALOG
+       ========================================================================== */
+    const categories = ['Semua', 'Anniversary', 'Ulang tahun', 'Nembak', 'Minta maaf', 'Apresiasi', 'Sahabat', 'Ajakan kencan', 'Kangen', 'Hari Ibu'];
+    let activeCategory = 'Semua';
+    let onlyFavorites = false;
+
+    const templatesData = [
+      {
+        id: 'museum',
+        title: 'Museum Kecil Tentang Kamu',
+        badge: 'DIPILIH',
+        subtitle: '+ Galeri kenangan + tiket pameran',
+        tags: ['Anniversary', 'Ulang tahun', 'Apresiasi'],
+        fav: true,
+        defaultMsg: 'Selamat datang di pameran kecil tentang hal-hal terbaik yang pernah ada di hidupku: kamu.',
+        previewType: 'ticket'
+      },
+      {
+        id: 'party',
+        title: 'Pesta Kejutan Pastel',
+        badge: 'POPULER',
+        subtitle: '+ Tiup lilin interaktif + konfeti kelopak',
+        tags: ['Ulang tahun', 'Sahabat', 'Hari Ibu'],
+        fav: false,
+        defaultMsg: 'Happy birthday! Tiup lilinnya pelan-pelan dan buat permohonan paling manis tahun ini!',
+        previewType: 'candle'
+      },
+      {
+        id: 'confession',
+        title: 'Pengakuan & Segel Surat',
+        badge: 'MANIS',
+        subtitle: '+ Segel lilin + tombol Iya / Mikir dulu',
+        tags: ['Nembak', 'Minta maaf', 'Ajakan kencan'],
+        fav: true,
+        defaultMsg: 'Aku udah lama nyimpen ini... mau nggak kita jalan bareng minggu ini?',
+        previewType: 'confess'
+      },
+      {
+        id: 'scrapbook3d',
+        title: 'Scrapbook Kira (Flipbook)',
+        badge: 'SMOOTH 3D',
+        subtitle: '+ Buku kenangan 3D yang bisa dibalik',
+        tags: ['Anniversary', 'Kangen', 'Sahabat', 'Hari Ibu'],
+        fav: false,
+        defaultMsg: 'Setiap halaman di buku kecil ini nyimpen alasan kenapa aku selalu kangen ngobrol sama kamu.',
+        previewType: 'flipbook'
+      }
+    ];
+    let selectedTemplate = templatesData[0];
+
+    function renderCategoryBar() {
+      const bar = document.getElementById('categoryFilterBar');
+      bar.innerHTML = '';
+      categories.forEach(cat => {
+        const btn = document.createElement('button');
+        const isCurrent = cat === activeCategory;
+        btn.className = 'px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer ' +
+          (isCurrent
+            ? 'bg-gradient-to-r from-[#F48FB1] to-[#7EB6FF] text-white shadow-sm'
+            : 'bg-white/85 border border-pink-100 text-[#6C627D] hover:bg-pink-50');
+        btn.textContent = cat;
+        btn.onclick = () => {
+          activeCategory = cat;
+          renderCategoryBar();
+          renderTemplateCards();
+        };
+        bar.appendChild(btn);
+      });
+    }
+
+    function toggleOnlyFavorites() {
+      onlyFavorites = !onlyFavorites;
+      const btn = document.getElementById('favFilterBtn');
+      btn.classList.toggle('bg-pink-100', onlyFavorites);
+      renderTemplateCards();
+    }
+
+    function renderTemplateCards() {
+      const grid = document.getElementById('templateCardsGrid');
+      grid.innerHTML = '';
+
+      const favTotal = templatesData.filter(t => t.fav).length;
+      document.getElementById('favCount').textContent = favTotal;
+
+      const sortMode = document.getElementById('catalogSortSelect')?.value || 'featured';
+      let filtered = templatesData.filter(t => {
+        const matchCat = activeCategory === 'Semua' || t.tags.includes(activeCategory);
+        const matchFav = !onlyFavorites || t.fav;
+        return matchCat && matchFav;
+      });
+
+      if (sortMode === 'az') {
+        filtered = [...filtered].sort((a, b) => a.title.localeCompare(b.title, 'id'));
+      } else if (sortMode === 'fav-first') {
+        filtered = [...filtered].sort((a, b) => Number(b.fav) - Number(a.fav));
+      }
+
+      document.getElementById('catalogCountLabel').textContent =
+        `Menampilkan ${filtered.length} template (${activeCategory})`;
+
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="sm:col-span-2 rounded-3xl p-6 bg-white/85 border border-pink-100 text-center">
+            <p class="text-sm font-semibold text-[#6C627D]">Belum ada template yang cocok dengan filter ini.</p>
+            <button type="button" onclick="activeCategory='Semua'; onlyFavorites=false; renderCategoryBar(); renderTemplateCards();"
+              class="mt-3 px-4 py-1.5 rounded-full text-xs font-bold bg-pink-50 text-[#D85A88] cursor-pointer">
+              Reset Filter
+            </button>
+          </div>
+        `;
+        return;
+      }
+    }
+
+    function applyTemplateToStudio() {
+      document.getElementById('inputMessage').value = selectedTemplate.defaultMsg;
+      document.getElementById('studio').scrollIntoView({ behavior: 'smooth' });
+      showToast(`✨ Template "${selectedTemplate.title}" diterapkan!`);
+    }
+
+    /* ==========================================================================
+       6. FULLSCREEN GIFT PLAYER, SHAREABLE URL & DOWNLOAD HTML
+       ========================================================================== */
+    function openFullGiftPlayer() {
+      const to = document.getElementById('inputRecipient').value.trim() || 'Kamu';
+      const pin = document.getElementById('inputPin').value.trim() || '1234';
+      document.getElementById('playerToLabel').textContent = to;
+      document.getElementById('playerHintPin').textContent = pin;
+      document.getElementById('playerPinField').value = '';
+      document.getElementById('playerLockView').classList.remove('hidden');
+      document.getElementById('playerOpenedView').classList.add('hidden');
+
+      const modal = document.getElementById('fullGiftModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFullGiftPlayer() {
+      const modal = document.getElementById('fullGiftModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function unlockFullGift() {
+      const expected = document.getElementById('inputPin').value.trim() || '1234';
+      const entered = document.getElementById('playerPinField').value.trim();
+      if (entered !== expected) {
+        return showToast(`❌ PIN belum cocok! Coba masukkan ${expected}`);
+      }
+
+      const to = document.getElementById('inputRecipient').value.trim() || 'Kamu';
+      const msg = document.getElementById('inputMessage').value.trim() || selectedTemplate.defaultMsg;
+
+      document.getElementById('playerTemplateBadge').textContent = selectedTemplate.title;
+      document.getElementById('playerOpenedTo').textContent = to;
+      document.getElementById('playerOpenedMsg').textContent = msg;
+
+      const previewBox = document.getElementById('playerBouquetPreview');
+      previewBox.innerHTML = '';
+      const flowerNodes = document.querySelectorAll('.draggable-node[data-kind="flower"]');
+      if (flowerNodes.length) {
+        flowerNodes.forEach(n => {
+          const mini = document.createElement('div');
+          mini.innerHTML = getFlowerSVG(n._data.flowerId, 46);
+          previewBox.appendChild(mini);
+        });
+      } else {
+        previewBox.innerHTML = getFlowerSVG('sakura', 52) + getFlowerSVG('hydrangea', 52) + getFlowerSVG('tulip', 52);
+      }
+
+      document.getElementById('playerLockView').classList.add('hidden');
+      document.getElementById('playerOpenedView').classList.remove('hidden');
+      triggerPetalShower();
+    }
+
+    function copyShareableGiftLink() {
+      try {
+        const items = Array.from(document.querySelectorAll('.draggable-node')).map(n => n._data);
+        const payload = {
+          to: document.getElementById('inputRecipient').value.trim() || 'Kamu',
+          msg: document.getElementById('inputMessage').value.trim() || selectedTemplate.defaultMsg,
+          pin: (document.getElementById('inputPin').value.trim() || '1234').slice(0, 4),
+          wrap: selectedWrapId,
+          ribbon: selectedRibbonId,
+          tpl: selectedTemplate.id,
+          items
+        };
+        const jsonStr = JSON.stringify(payload);
+        const bytes = new TextEncoder().encode(jsonStr);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        const encoded = btoa(binary);
+        window.location.hash = 'gift=' + encodeURIComponent(encoded);
+        const fullUrl = window.location.href;
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(fullUrl).catch(() => {});
+        }
+        showToast('🔗 Link kado interaktif tersimpan di URL & disalin!');
+      } catch (err) {
+        showToast('⚠️ Gagal membuat link kado, coba kurangi item di kanvas.');
+      }
+    }
+
+    function downloadStandaloneHTML() {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'bloom-and-sky-kado-digital.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('⬇ File bloom-and-sky-kado-digital.html berhasil diunduh!');
+      } catch (err) {
+        showToast('⚠️ Gagal mengunduh file HTML di browser ini.');
+      }
+    }
+      showToast('🔗 Link kado interaktif tersimpan di URL & disalin!');
+    }
+
+    function downloadStandaloneHTML() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bloom-and-sky-kado-digital.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('⬇ File bloom-and-sky-kado-digital.html berhasil diunduh!');
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    /* ==========================================================================
+       7. INITIALIZE APP & RESTORE FROM SHAREABLE HASH IF PRESENT
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      renderBouquetWrapper();
+      initStudioControls();
+      renderCategoryBar();
+      renderTemplateCards();
+      renderLiveTemplatePreview();
+
+      if (window.location.hash.startsWith('#gift=')) {
+        try {
+          const rawParam = decodeURIComponent(window.location.hash.slice(6));
+          const binary = atob(rawParam);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          const decoded = JSON.parse(new TextDecoder().decode(bytes));
+
+          document.getElementById('inputRecipient').value = decoded.to || '';
+          document.getElementById('inputMessage').value = decoded.msg || '';
+          document.getElementById('inputPin').value = decoded.pin || '1234';
+          if (decoded.wrap && wrapStyles.some(w => w.id === decoded.wrap)) selectedWrapId = decoded.wrap;
+          if (decoded.ribbon && ribbonAccents.some(r => r.id === decoded.ribbon)) selectedRibbonId = decoded.ribbon;
+          initStudioControls();
+          renderBouquetWrapper();
+          if (decoded.tpl) selectTemplateForPreview(decoded.tpl);
+          if (Array.isArray(decoded.items) && decoded.items.length) {
+            resetBouquetCanvas();
+            decoded.items.forEach(item => {
+              if (item.kind === 'polaroid') addPolaroidToBoard(item);
+              else if (item.flowerId) addFlowerToBouquet(item.flowerId, item);
+            });
+          } else {
+            autoFillLushBouquet();
+          }
+          openFullGiftPlayer();
+        } catch (err) {
+          autoFillLushBouquet();
+        }
+      } else {
+        autoFillLushBouquet();
+      }
+    });
+  </script>
+</body>
+</html>
